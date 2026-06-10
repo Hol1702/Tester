@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIテストメーカー ＆ 弱点分析ツール</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-main: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+            color: white;
+            padding: 30px 24px;
+            text-align: center;
+        }
+        header h1 { font-size: 24px; margin-bottom: 8px; }
+        header p { font-size: 14px; opacity: 0.9; }
+
+        .steps {
+            display: flex;
+            justify-content: space-around;
+            background: #f1f5f9;
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .step {
+            font-size: 13px;
+            font-weight: bold;
+            color: var(--text-muted);
+            padding: 6px 12px;
+            border-radius: 20px;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        .step.active { background-color: var(--primary); color: white; }
+        .step.done { background-color: var(--success); color: white; }
+
+        .screen { padding: 24px; display: none; }
+        .screen.active { display: block; }
+
+        h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #312e81;
+            border-left: 4px solid var(--primary);
+            padding-left: 8px;
+        }
+
+        .form-group { margin-bottom: 20px; }
+
+        .form-row { display: flex; gap: 16px; flex-wrap: wrap; }
+        .form-row .form-group { flex: 1; min-width: 200px; }
+
+        label { display: block; font-weight: bold; font-size: 14px; margin-bottom: 6px; }
+
+        .help-text { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+
+        select, input[type="text"], textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            background-color: #f8fafc;
+            transition: border-color 0.2s;
+        }
+        select:focus, input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            background-color: #fff;
+        }
+
+        .file-upload-box {
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            background-color: #f8fafc;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .file-upload-box:hover { border-color: var(--primary); background-color: #eff6ff; }
+        .file-upload-box svg { width: 40px; height: 40px; margin-bottom: 8px; color: var(--text-muted); }
+
+        .preview-thumbnails { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+
+        .thumbnail {
+            position: relative;
+            width: 80px;
+            height: 80px;
+            border-radius: 6px;
+            background-size: cover;
+            background-position: center;
+            border: 1px solid var(--border);
+        }
+        .thumbnail .remove-btn {
+            position: absolute;
+            top: -4px; right: -4px;
+            background: var(--error);
+            color: white;
+            border-radius: 50%;
+            width: 18px; height: 18px;
+            font-size: 12px;
+            line-height: 18px;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .btn {
+            display: inline-block;
+            background-color: var(--primary);
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            text-align: center;
+            width: 100%;
+        }
+        .btn:hover { background-color: var(--primary-hover); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        .btn-secondary {
+            background-color: #e2e8f0;
+            color: var(--text-main);
+            margin-top: 10px;
+        }
+        .btn-secondary:hover { background-color: #cbd5e1; }
+
+        .nav-buttons { margin-top: 24px; display: flex; gap: 12px; }
+
+        .tabs {
+            display: flex;
+            border-bottom: 2px solid var(--border);
+            margin-bottom: 16px;
+        }
+        .tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+            color: var(--text-muted);
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.2s;
+        }
+        .tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+
+        /* Test paper */
+        .test-paper {
+            background: white;
+            border: 2px solid #94a3b8;
+            padding: 30px;
+            border-radius: 4px;
+            font-family: 'Times New Roman', serif, 'Hiragino Mincho ProN';
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+        .test-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px double #000;
+            padding-bottom: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .test-title { font-size: 18px; font-weight: bold; }
+        .test-meta-box {
+            border: 1px solid #000;
+            padding: 6px 12px;
+            font-size: 12px;
+            width: 180px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .question-block { margin-bottom: 24px; }
+        .question-title { font-weight: bold; margin-bottom: 10px; font-size: 14px; }
+        .sub-question { margin-left: 16px; margin-bottom: 10px; font-size: 14px; line-height: 1.8; }
+
+        .answer-box {
+            background-color: #f0fdf4;
+            border: 1px dashed var(--success);
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 8px;
+            display: none;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+        .answer-box.visible { display: block; }
+
+        .toggle-answer-btn {
+            background: none;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            padding: 4px 10px;
+            font-size: 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 6px;
+            transition: all 0.2s;
+        }
+        .toggle-answer-btn:hover { background: var(--primary); color: white; }
+
+        /* Score input */
+        .check-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            background: #f8fafc;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            margin-bottom: 8px;
+            cursor: pointer;
+        }
+        .check-item:hover { border-color: var(--primary); background: #eff6ff; }
+        .check-item input { margin-top: 3px; cursor: pointer; }
+        .check-item label { cursor: pointer; margin-bottom: 0; font-weight: normal; }
+
+        /* Analysis */
+        .analysis-result {
+            background: #eff6ff;
+            border-left: 4px solid #3b82f6;
+            padding: 16px;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 20px;
+        }
+        .weak-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+        .weak-tag {
+            background: #fee2e2;
+            color: #991b1b;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 3px 10px;
+            border-radius: 20px;
+        }
+
+        /* Loading */
+        .loading-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(255,255,255,0.88);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            display: none;
+        }
+        .loading-overlay.show { display: flex; }
+
+        .spinner {
+            width: 50px; height: 50px;
+            border: 5px solid #e2e8f0;
+            border-top: 5px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
+        }
+        @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+
+        .loading-msg { font-size: 14px; color: var(--text-muted); margin-top: 8px; }
+
+        /* API error notice */
+        .api-notice {
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #92400e;
+            margin-bottom: 12px;
+            display: none;
+        }
+
+        /* API Key bar */
+        .apikey-bar {
+            background: #1e1b4b;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .apikey-bar label {
+            color: #a5b4fc;
+            font-size: 12px;
+            font-weight: bold;
+            white-space: nowrap;
+            margin-bottom: 0;
+        }
+        .apikey-bar input {
+            flex: 1;
+            min-width: 220px;
+            padding: 6px 10px;
+            border-radius: 5px;
+            border: 1px solid #4338ca;
+            background: #312e81;
+            color: #e0e7ff;
+            font-size: 13px;
+            font-family: monospace;
+        }
+        .apikey-bar input::placeholder { color: #6366f1; }
+        .apikey-bar input:focus { outline: none; border-color: #818cf8; background: #3730a3; }
+        .apikey-status {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .apikey-status.set { background: #064e3b; color: #6ee7b7; }
+        .apikey-status.unset { background: #450a0a; color: #fca5a5; }
+        .apikey-bar .apikey-hint {
+            font-size: 11px;
+            color: #6366f1;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>📚 マイ専用・定期テスト対策AI</h1>
+        <p>教科書の種類と過去問の写真を分析して、先生のクセを再現した100点満点のテストを作ります</p>
+    </header>
+
+    <!-- API Key Bar -->
+    <div class="apikey-bar">
+        <label>🔑 Anthropic APIキー</label>
+        <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." oninput="updateKeyStatus()" autocomplete="off">
+        <span class="apikey-status unset" id="apikey-status">未入力</span>
+        <span class="apikey-hint">※ キーはこのページ内にのみ保持されます。Anthropic API への直接通信にのみ使用されます。</span>
+    </div>
+
+    <div class="steps">
+        <div class="step active" id="step-indicator-1">1. 範囲・写真入力</div>
+        <div class="step" id="step-indicator-2">2. 予想問題（3パターン）</div>
+        <div class="step" id="step-indicator-3">3. 自己採点入力</div>
+        <div class="step" id="step-indicator-4">4. 苦手分析・お代わり</div>
+    </div>
+
+    <!-- ══ STEP 1 ══ -->
+    <div class="screen active" id="screen-1">
+        <h2>ステップ1：テスト情報を入力する</h2>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="subject-select">対象の教科</label>
+                <select id="subject-select" onchange="updateSubjectPlaceholders()">
+                    <option value="歴史">社会（歴史）</option>
+                    <option value="公民">社会（公民）</option>
+                    <option value="数学">数学</option>
+                    <option value="理科">理科</option>
+                    <option value="英語">英語</option>
+                    <option value="国語">国語</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="textbook-select">教科書の種類（会社名）</label>
+                <select id="textbook-select">
+                    <option value="東京書籍">東京書籍</option>
+                    <option value="帝国書院">帝国書院</option>
+                    <option value="教育出版">教育出版</option>
+                    <option value="数研出版">数研出版</option>
+                    <option value="啓林館">啓林館</option>
+                    <option value="その他">その他</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>過去のテスト写真をアップロード（複数可）</label>
+            <p class="help-text">※写真をアップロードすると、AIが問題数・記述の多さ・配点バランスを分析して先生のクセを再現します。</p>
+            <div class="file-upload-box" onclick="document.getElementById('file-input').click()">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 002-2H4a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <p style="font-weight:bold;font-size:14px">ここをクリックしてテスト写真をアップロード</p>
+                <p style="font-size:12px;color:var(--text-muted);margin-top:4px">またはファイルをドロップ</p>
+                <input type="file" id="file-input" multiple accept="image/*" style="display:none" onchange="handleFileSelect(event)">
+            </div>
+            <div class="preview-thumbnails" id="preview-area"></div>
+        </div>
+
+        <div class="form-group">
+            <label for="test-range">今回のテスト範囲・キーワード</label>
+            <p class="help-text">教科書のページ数、単元名、重要キーワードを入力してください。</p>
+            <textarea id="test-range" rows="4"
+                placeholder="例：歴史：教科書 p.60〜p.85（織田信長、豊臣秀吉、天下統一の流れ、キリスト教の伝来と禁止令など。授業プリントNo.12〜15からも出題される予定。）"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="teacher-feature">【おすすめ】担当の先生の特徴・クセ（あれば）</label>
+            <textarea id="teacher-feature" rows="2"
+                placeholder="例：教科書の太字じゃない、隅っこの注釈から1問は絶対出してくる。記述問題の採点が厳しめで、キーワードが入っていないと減点される。"></textarea>
+        </div>
+
+        <button class="btn" id="generate-btn" onclick="handleGenerateTest()">✨ 写真と範囲を分析してテストを作る</button>
+    </div>
+
+    <!-- ══ STEP 2 ══ -->
+    <div class="screen" id="screen-2">
+        <h2>ステップ2：作成された予想問題（100点満点）</h2>
+        <div class="api-notice" id="api-notice-2">※ API未接続のため、サンプル問題を表示しています。テスト範囲を入力すると実際にAIが生成します。</div>
+        <p class="help-text" style="margin-bottom:16px">先生の過去問の配点や出題バランスを学習し、3つの傾向の異なる100点満点テストを作成しました。</p>
+
+        <div class="tabs">
+            <div class="tab active" id="tab-A" onclick="switchTab('A')">パターンA（基本・標準）</div>
+            <div class="tab" id="tab-B" onclick="switchTab('B')">パターンB（応用・先生クセ再現）</div>
+            <div class="tab" id="tab-C" onclick="switchTab('C')">パターンC（記述・資料読み取り）</div>
+        </div>
+
+        <div class="tab-content" id="content-A">
+            <div class="test-paper">
+                <div class="test-header">
+                    <div class="test-title"><span class="subject-display">社会</span> 定期テスト予想問題（パターンA：標準確認）</div>
+                    <div class="test-meta-box"><span>得点</span><span>／ 100 点</span></div>
+                </div>
+                <div id="paper-container-A">
+                    <p style="color:var(--text-muted);font-size:14px">テストを生成中...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="content-B" style="display:none">
+            <div class="test-paper">
+                <div class="test-header">
+                    <div class="test-title"><span class="subject-display">社会</span> 定期テスト予想問題（パターンB：先生のクセ再現）</div>
+                    <div class="test-meta-box"><span>得点</span><span>／ 100 点</span></div>
+                </div>
+                <div id="paper-container-B">
+                    <p style="color:var(--text-muted);font-size:14px">テストを生成中...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="content-C" style="display:none">
+            <div class="test-paper">
+                <div class="test-header">
+                    <div class="test-title"><span class="subject-display">社会</span> 定期テスト予想問題（パターンC：記述重視）</div>
+                    <div class="test-meta-box"><span>得点</span><span>／ 100 点</span></div>
+                </div>
+                <div id="paper-container-C">
+                    <p style="color:var(--text-muted);font-size:14px">テストを生成中...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-buttons">
+            <button class="btn" onclick="goToScreen(3)">✍️ テストを解いたので結果を入力する</button>
+        </div>
+    </div>
+
+    <!-- ══ STEP 3 ══ -->
+    <div class="screen" id="screen-3">
+        <h2>ステップ3：解いてみて間違えた問題をチェックする</h2>
+        <p class="help-text">正確な苦手分析のために、うまく解けなかった問題と間違えた原因を教えてください。</p>
+
+        <div class="form-group">
+            <label>どの種類の問題を間違えましたか？（複数選択可）</label>
+            <div id="wrong-question-list">
+                <div class="check-item" onclick="toggleCheck('w1')">
+                    <input type="checkbox" id="w1" value="basic_word">
+                    <label for="w1">✏️ 基本語句・年号・用語の<strong>暗記不足</strong></label>
+                </div>
+                <div class="check-item" onclick="toggleCheck('w2')">
+                    <input type="checkbox" id="w2" value="kanji_error">
+                    <label for="w2">📝 言葉は分かっていたが、<strong>漢字の書き間違い</strong>・ケアレスミス</label>
+                </div>
+                <div class="check-item" onclick="toggleCheck('w3')">
+                    <input type="checkbox" id="w3" value="note_detail">
+                    <label for="w3">🔍 教科書の端・注釈・グラフの<strong>細かい読み取りミス</strong></label>
+                </div>
+                <div class="check-item" onclick="toggleCheck('w4')">
+                    <input type="checkbox" id="w4" value="cause_effect">
+                    <label for="w4">🔗 用語は知っているが<strong>因果関係・背景の理解不足</strong></label>
+                </div>
+                <div class="check-item" onclick="toggleCheck('w5')">
+                    <input type="checkbox" id="w5" value="description_power">
+                    <label for="w5">📄 <strong>記述問題</strong>でキーワードはあるが文章にできなかった</label>
+                </div>
+                <div class="check-item" onclick="toggleCheck('w6')">
+                    <input type="checkbox" id="w6" value="calculation">
+                    <label for="w6">🔢 <strong>計算ミス</strong>・数値の混同（数学・理科）</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="self-score">だいたいの自己採点</label>
+            <select id="self-score" style="width:220px">
+                <option value="90">90点以上（ほぼ完璧）</option>
+                <option value="75">75〜89点（大体できた）</option>
+                <option value="60">60〜74点（半分以上できた）</option>
+                <option value="40">40〜59点（少し苦手かも）</option>
+                <option value="20">39点以下（ボロボロだった）</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="free-comment">自由コメント（どんな問題が難しかったか、など）</label>
+            <textarea id="free-comment" rows="2" placeholder="例：記述問題の「なぜ〜か」系がいつも書けない。先生のひっかけ問題に引っかかった。"></textarea>
+        </div>
+
+        <button class="btn" id="analyze-btn" onclick="handleGenerateAnalysis()">📊 弱点を分析して「お代わり問題」を出す</button>
+    </div>
+
+    <!-- ══ STEP 4 ══ -->
+    <div class="screen" id="screen-4">
+        <h2>ステップ4：AIによる弱点分析 ＆ お代わり特訓問題</h2>
+        <div class="api-notice" id="api-notice-4">※ API未接続のため、標準的な分析を表示しています。</div>
+
+        <div class="analysis-result">
+            <h3 style="color:#1d4ed8;font-size:16px;margin-bottom:10px">🎯 AIからの分析アドバイス</h3>
+            <div id="analysis-text">分析中...</div>
+        </div>
+
+        <div class="test-paper" style="border-color:#10b981">
+            <div class="test-header" style="border-bottom-color:#10b981">
+                <div class="test-title" style="color:#065f46">🔥 弱点克服！お代わり特訓問題（5問）</div>
+                <div class="test-meta-box" style="border-color:#10b981"><span>得点</span><span>／ 50 点</span></div>
+            </div>
+            <div id="extra-questions-area">
+                <p style="color:var(--text-muted);font-size:14px">生成中...</p>
+            </div>
+        </div>
+
+        <div class="nav-buttons">
+            <button class="btn btn-secondary" onclick="goToScreen(1)">🔄 別の単元・教科で新しく作る</button>
+        </div>
+    </div>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay" id="loading">
+    <div class="spinner"></div>
+    <h3 style="color:var(--primary)" id="loading-title">AIがテストを作成中...</h3>
+    <p class="loading-msg" id="loading-msg">過去問と教科書のパターンを分析しています</p>
+</div>
+
+<script>
+// ═══════════════════════════════════
+//  API Key helpers
+// ═══════════════════════════════════
+function getApiKey() {
+    return document.getElementById('api-key-input').value.trim();
+}
+
+function updateKeyStatus() {
+    const key = getApiKey();
+    const el = document.getElementById('apikey-status');
+    if (key.startsWith('sk-ant-') && key.length > 20) {
+        el.textContent = '✓ 設定済み';
+        el.className = 'apikey-status set';
+    } else if (key.length > 0) {
+        el.textContent = '形式を確認';
+        el.className = 'apikey-status unset';
+    } else {
+        el.textContent = '未入力';
+        el.className = 'apikey-status unset';
+    }
+}
+
+// ═══════════════════════════════════
+//  State
+// ═══════════════════════════════════
+let uploadedFiles = [];
+let uploadedImagesBase64 = [];
+let generatedData = { a: null, b: null, c: null };
+
+// ═══════════════════════════════════
+//  File upload
+// ═══════════════════════════════════
+function handleFileSelect(event) {
+    const files = event.target.files;
+    const previewArea = document.getElementById('preview-area');
+
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        uploadedFiles.push(file);
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            // Save base64 for API
+            uploadedImagesBase64.push({
+                data: e.target.result.split(',')[1],
+                mediaType: file.type
+            });
+
+            // Preview thumbnail
+            const div = document.createElement('div');
+            div.className = 'thumbnail';
+            div.style.backgroundImage = `url(${e.target.result})`;
+
+            const removeBtn = document.createElement('div');
+            removeBtn.className = 'remove-btn';
+            removeBtn.innerText = '×';
+            const idx = uploadedImagesBase64.length - 1;
+            removeBtn.onclick = function(e) {
+                e.stopPropagation();
+                div.remove();
+                uploadedImagesBase64.splice(idx, 1);
+                uploadedFiles = uploadedFiles.filter(f => f !== file);
+            };
+
+            div.appendChild(removeBtn);
+            previewArea.appendChild(div);
+        };
+        reader.readAsDataURL(file);
+    }
+}
+
+// ═══════════════════════════════════
+//  Navigation
+// ═══════════════════════════════════
+function goToScreen(num) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.step').forEach(s => { s.classList.remove('active'); });
+
+    document.getElementById(`screen-${num}`).classList.add('active');
+
+    // Mark steps
+    for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`step-indicator-${i}`);
+        if (i < num) el.classList.add('done');
+        else if (i === num) el.classList.add('active');
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showLoading(title, msg) {
+    document.getElementById('loading-title').textContent = title;
+    document.getElementById('loading-msg').textContent = msg;
+    document.getElementById('loading').classList.add('show');
+}
+function hideLoading() {
+    document.getElementById('loading').classList.remove('show');
+}
+
+// ═══════════════════════════════════
+//  Subject placeholder update
+// ═══════════════════════════════════
+function updateSubjectPlaceholders() {
+    const subject = document.getElementById('subject-select').value;
+    const rangeText = document.getElementById('test-range');
+    const featureText = document.getElementById('teacher-feature');
+
+    const placeholders = {
+        '公民': {
+            range: '例：公民：教科書 p.24〜p.45（人権と日本国憲法、自由権、平等権、社会権、生存権など）',
+            feature: '例：日本国憲法の第〇条の穴埋めが必ず出る。グラフを見て「なぜこの法律が必要なのか」を30字で書かせる傾向あり。'
+        },
+        '数学': {
+            range: '例：数学：教科書 p.40〜p.55（連立方程式の利用、割合や速さの文章題など）',
+            feature: '例：計算の途中式を細かくチェックし、答えが合っていても途中式がないと大幅減点する。'
+        },
+        '理科': {
+            range: '例：理科：教科書 p.80〜p.105（植物の光合成・呼吸・蒸散の実験など）',
+            feature: '例：実験手順の理由（なぜ〜するのか）を40文字程度で記述させる問題が必ず1問出る。'
+        },
+        '英語': {
+            range: '例：英語：教科書 Unit 4〜6（現在完了形、受け身、関係代名詞など）',
+            feature: '例：英作文は必ず3問出る。スペルミスは1点減点。'
+        },
+        '国語': {
+            range: '例：国語：「走れメロス」（語句の意味、登場人物の心情変化、主題）',
+            feature: '例：心情を問う記述が多く、「〜という気持ち」という形式で終わらないと減点される。'
+        }
+    };
+
+    const ph = placeholders[subject] || {
+        range: '例：歴史：教科書 p.60〜p.85（織田信長、豊臣秀吉、天下統一の流れなど）',
+        feature: '例：教科書の太字じゃない、隅っこの注釈から1問は絶対出してくる。'
+    };
+
+    rangeText.placeholder = ph.range;
+    featureText.placeholder = ph.feature;
+}
+
+// ═══════════════════════════════════
+//  Tabs
+// ═══════════════════════════════════
+function switchTab(pattern) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+    document.getElementById(`tab-${pattern}`).classList.add('active');
+    document.getElementById(`content-${pattern}`).style.display = 'block';
+}
+
+function toggleAnswer(id) {
+    const box = document.getElementById(id);
+    box.classList.toggle('visible');
+    const btn = box.previousElementSibling;
+    if (btn) btn.textContent = box.classList.contains('visible') ? '解答を隠す' : '解答・解説を表示';
+}
+
+function toggleCheck(id) {
+    const cb = document.getElementById(id);
+    cb.checked = !cb.checked;
+}
+
+// ═══════════════════════════════════
+//  STEP 1 → Generate Test (API)
+// ═══════════════════════════════════
+async function handleGenerateTest() {
+    const subject = document.getElementById('subject-select').value;
+    const textbook = document.getElementById('textbook-select').value;
+    const range = document.getElementById('test-range').value;
+    const teacherFeature = document.getElementById('teacher-feature').value;
+
+    showLoading('AIがテストを作成中...', '先生の過去問パターンと教科書を分析しています');
+    document.getElementById('generate-btn').disabled = true;
+
+    // Update subject display
+    document.querySelectorAll('.subject-display').forEach(el => el.textContent = subject);
+
+    try {
+        const [dataA, dataB, dataC] = await Promise.all([
+            generatePattern('A', subject, textbook, range, teacherFeature),
+            generatePattern('B', subject, textbook, range, teacherFeature),
+            generatePattern('C', subject, textbook, range, teacherFeature)
+        ]);
+
+        renderPaper('A', dataA);
+        renderPaper('B', dataB);
+        renderPaper('C', dataC);
+        document.getElementById('api-notice-2').style.display = 'none';
+    } catch(e) {
+        // fallback
+        renderFallback(subject, textbook, range);
+        document.getElementById('api-notice-2').style.display = 'block';
+    }
+
+    hideLoading();
+    document.getElementById('generate-btn').disabled = false;
+    goToScreen(2);
+}
+
+async function generatePattern(pattern, subject, textbook, range, teacherFeature) {
+    const descriptions = {
+        A: '基本・標準問題（知識確認中心）。穴埋め・選択・短答形式で合計100点満点。大問2〜3つ構成。',
+        B: '応用問題（先生のクセ・ひっかけを再現）。教科書の注釈・コラムの知識、時事関連、因果関係を問う。合計100点満点。',
+        C: '記述・資料読み取り重視。30〜60字の記述問題を中心に、思考力・表現力を問う。合計100点満点。'
+    };
+
+    const imageContent = uploadedImagesBase64.map(img => ({
+        type: 'image',
+        source: { type: 'base64', media_type: img.mediaType, data: img.data }
+    }));
+
+    const messages = [{
+        role: 'user',
+        content: [
+            ...imageContent,
+            {
+                type: 'text',
+                text: `あなたは中学・高校の定期テスト対策の専門家です。
+教科：${subject}（${textbook}）
+テスト範囲：${range || '（未指定）'}
+先生の特徴：${teacherFeature || '（未指定）'}
+${uploadedImagesBase64.length > 0 ? '添付した過去のテスト画像も参考にして、先生の出題傾向・配点バランスを反映してください。' : ''}
+
+以下の形式のJSONのみを返してください（前置き・\`\`\`不要）：
+パターン：${descriptions[pattern]}
+
+{
+  "questions": [
+    {
+      "title": "【大問１】〇〇に関する問題（配点：△△点）",
+      "subs": [
+        {"q": "（１）問題文", "a": "解答と解説（採点ポイントも含む）"},
+        {"q": "（２）問題文", "a": "解答と解説"}
+      ]
+    }
+  ]
+}`
+            }
+        ]
+    }];
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': getApiKey(),
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+            model: 'claude-sonnet-4-20250514',
+            max_tokens: 1000,
+            messages
+        })
+    });
+
+    const data = await res.json();
+    const text = data.content?.find(b => b.type === 'text')?.text || '';
+    const clean = text.replace(/```json|```/g, '').trim();
+    return JSON.parse(clean);
+}
+
+function renderPaper(pattern, data) {
+    const container = document.getElementById(`paper-container-${pattern}`);
+    if (!data || !data.questions) return;
+
+    let html = '';
+    data.questions.forEach((q, qi) => {
+        const aid = `ans-${pattern}-${qi}`;
+        let subsHTML = q.subs.map(s => `
+            <div class="sub-question">${s.q}</div>
+        `).join('');
+
+        let ansHTML = q.subs.map(s => `<p style="margin-bottom:6px">${s.a}</p>`).join('');
+
+        html += `
+            <div class="question-block">
+                <p class="question-title">${q.title}</p>
+                ${subsHTML}
+                <button class="toggle-answer-btn" onclick="toggleAnswer('${aid}')">解答・解説を表示</button>
+                <div class="answer-box" id="${aid}">
+                    <strong>【解答・解説】</strong><br>${ansHTML}
+                </div>
+            </div>`;
+    });
+
+    container.innerHTML = html;
+}
+
+// ═══════════════════════════════════
+//  Fallback (no API)
+// ═══════════════════════════════════
+function renderFallback(subject, textbook, range) {
+    const fallbackA = {
+        questions: [
+            {
+                title: '【大問１】基本語句の確認（配点：40点、各10点）',
+                subs: [
+                    { q: '（１）明治維新が起こった年号を答えなさい。', a: '<b>1868年。</b> 徳川幕府が倒れ、天皇中心の新政府が樹立された年。' },
+                    { q: '（２）廃藩置県が実施された年を答えなさい。', a: '<b>1871年。</b> 藩を廃止して県を設置し、中央集権体制を確立した。' },
+                    { q: '（３）自由民権運動を主導した人物を答えなさい。', a: '<b>板垣退助。</b> 民撰議院設立建白書を提出し、議会設立を求めた。' },
+                    { q: '（４）大日本帝国憲法が発布された年を答えなさい。', a: '<b>1889年。</b> 伊藤博文が中心となりプロイセン憲法を参考に制定された。' }
+                ]
+            },
+            {
+                title: '【大問２】富国強兵・文明開化（配点：60点、各20点）',
+                subs: [
+                    { q: '（１）富国強兵の「強兵」にあたる政策を1つ答えなさい。', a: '<b>徴兵令（1873年）。</b> 満20歳以上の男子に兵役を義務付けた。' },
+                    { q: '（２）文明開化の具体例を2つ挙げなさい。', a: '<b>ガス灯の設置・洋服の普及・太陽暦の採用・パンの普及など。</b> 西洋の生活文化が広まった。' },
+                    { q: '（３）岩倉使節団が派遣された主な目的を答えなさい。', a: '<b>欧米の視察・不平等条約の改正交渉。</b> 1871〜1873年、岩倉具視ら100人以上が欧米各国を訪問した。' }
+                ]
+            }
+        ]
+    };
+
+    const fallbackB = {
+        questions: [
+            {
+                title: '【大問１】先生のクセ再現：注釈・コラム問題（配点：50点）',
+                subs: [
+                    { q: '（１）【教科書コラムより】西南戦争が「日本最後の内戦」と呼ばれる理由を、徴兵制との関係を含めて答えなさい。（20点）', a: '<b>徴兵令による国民軍（政府軍）が、士族中心の西郷軍を破ったため、以後は武力による士族反乱が起こらなくなった。</b> ポイント：「国民軍vs士族軍」の対比を明確に書くこと。' },
+                    { q: '（２）廃藩置県と地租改正のどちらが「財政の安定」に直接つながるか。理由とともに答えなさい。（30点）', a: '<b>地租改正。</b> 収穫量に左右されていた米の現物納から、地価の3%の現金納に変えることで、政府が安定した税収を得られるようになったため。' }
+                ]
+            },
+            {
+                title: '【大問２】因果関係・ひっかけ問題（配点：50点）',
+                subs: [
+                    { q: '（１）次のうち「殖産興業」にあたらないものを選びなさい。①富岡製糸場の建設　②徴兵令の公布　③鉄道の整備　④電信の普及（15点）', a: '<b>②徴兵令の公布。</b> これは「富国強兵」の「強兵」にあたる。殖産興業は産業・交通・通信の近代化が中心。' },
+                    { q: '（２）自由民権運動が高まったことで、政府がとった「飴と鞭」の対応をそれぞれ答えなさい。（35点）', a: '<b>鞭：集会条例（1880年）で言論・集会を制限。飴：1881年に国会開設の詔を出し、10年後の議会設立を約束した。</b>' }
+                ]
+            }
+        ]
+    };
+
+    const fallbackC = {
+        questions: [
+            {
+                title: '【大問１】記述・思考力問題（各20点、計60点）',
+                subs: [
+                    { q: '（１）明治政府が「富国強兵・殖産興業」を急いだ理由を、当時の国際情勢をふまえて60字以内で説明しなさい。', a: '<b>模範解答：欧米列強がアジアを植民地化していたため、日本も軍事力と経済力を高めて独立を守る必要があったから。</b> 採点ポイント：①列強の脅威②軍事・経済の必要性、の2点が入れば満点。' },
+                    { q: '（２）廃藩置県が中央集権化につながった理由を、藩主の扱いに触れながら50字以内で説明しなさい。', a: '<b>模範解答：藩主を東京に移し、政府が派遣した県令が各地を統治することで、全国を直接支配できるようになったから。</b>' },
+                    { q: '（３）大日本帝国憲法と、現在の日本国憲法の「主権の違い」を比較して説明しなさい。', a: '<b>大日本帝国憲法は天皇主権（統治権の総覧）、日本国憲法は国民主権。</b> 採点ポイント：両者の主権の所在を明確に対比すること。' }
+                ]
+            },
+            {
+                title: '【大問２】資料読み取り記述（40点）',
+                subs: [
+                    { q: '（１）岩倉使節団が不平等条約の改正に失敗した主な理由を、「文明国」という言葉を使って40字以内で説明しなさい。', a: '<b>模範解答：当時の日本はまだ欧米から「文明国」と認められておらず、近代的な法制度が整備されていなかったため。</b>' }
+                ]
+            }
+        ]
+    };
+
+    renderPaper('A', fallbackA);
+    renderPaper('B', fallbackB);
+    renderPaper('C', fallbackC);
+}
+
+// ═══════════════════════════════════
+//  STEP 3 → Generate Analysis (API)
+// ═══════════════════════════════════
+async function handleGenerateAnalysis() {
+    const checkedBoxes = Array.from(document.querySelectorAll('#wrong-question-list input:checked'));
+    const weaknesses = checkedBoxes.map(cb => cb.nextElementSibling?.textContent?.replace(/[✏️📝🔍🔗📄🔢]/g, '').trim() || cb.value);
+    const score = document.getElementById('self-score').value;
+    const comment = document.getElementById('free-comment').value;
+    const subject = document.getElementById('subject-select').value;
+    const range = document.getElementById('test-range').value;
+
+    showLoading('弱点を分析中...', 'AIがあなたの苦手パターンを特定しています');
+    document.getElementById('analyze-btn').disabled = true;
+
+    try {
+        await callAnalysisAPI(subject, range, score, weaknesses, comment);
+        document.getElementById('api-notice-4').style.display = 'none';
+    } catch(e) {
+        renderFallbackAnalysis(subject, weaknesses, score);
+        document.getElementById('api-notice-4').style.display = 'block';
+    }
+
+    hideLoading();
+    document.getElementById('analyze-btn').disabled = false;
+    goToScreen(4);
+}
+
+async function callAnalysisAPI(subject, range, score, weaknesses, comment) {
+    const weakStr = weaknesses.length > 0 ? weaknesses.join('、') : '（特定なし）';
+
+    const prompt = `あなたは中学・高校の定期テスト対策専門の先生です。
+教科：${subject}
+テスト範囲：${range || '（未指定）'}
+自己採点：${score}点台
+間違いの傾向：${weakStr}
+コメント：${comment || '（なし）'}
+
+以下のJSON形式だけで回答してください（前置き・\`\`\`不要）：
+{
+  "score_comment": "点数に対するコメント（1〜2文）",
+  "weak_tags": ["弱点1", "弱点2", "弱点3"],
+  "advice": "具体的な改善アドバイス（3〜5文、箇条書き可）",
+  "review_questions": [
+    {"title": "【特訓1】問題タイトル（配点：10点）", "q": "問題文", "a": "解答と解説"},
+    {"title": "【特訓2】問題タイトル（配点：10点）", "q": "問題文", "a": "解答と解説"},
+    {"title": "【特訓3】問題タイトル（配点：10点）", "q": "問題文", "a": "解答と解説"},
+    {"title": "【特訓4】問題タイトル（配点：10点）", "q": "問題文", "a": "解答と解説"},
+    {"title": "【特訓5】問題タイトル（配点：10点）", "q": "問題文", "a": "解答と解説"}
+  ]
+}`;
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': getApiKey(),
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+            model: 'claude-sonnet-4-20250514',
+            max_tokens: 1000,
+            messages: [{ role: 'user', content: prompt }]
+        })
+    });
+
+    const data = await res.json();
+    const text = data.content?.find(b => b.type === 'text')?.text || '';
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    renderAnalysis(parsed);
+}
+
+function renderAnalysis(data) {
+    const tagsHTML = (data.weak_tags || []).map(t => `<span class="weak-tag">${t}</span>`).join('');
+    document.getElementById('analysis-text').innerHTML = `
+        <p style="margin-bottom:8px">${data.score_comment || ''}</p>
+        <div class="weak-tags">${tagsHTML}</div>
+        <div style="margin-top:10px;font-size:14px;line-height:1.8">${(data.advice || '').replace(/\n/g, '<br>')}</div>`;
+
+    const extra = document.getElementById('extra-questions-area');
+    extra.innerHTML = (data.review_questions || []).map((rq, i) => {
+        const aid = `extra-${i}`;
+        return `
+            <div class="question-block">
+                <p class="question-title">${rq.title}</p>
+                <div class="sub-question">${rq.q}</div>
+                <button class="toggle-answer-btn" onclick="toggleAnswer('${aid}')">解答・解説を表示</button>
+                <div class="answer-box" id="${aid}">
+                    <strong>【解答・解説】</strong><br>${rq.a}
+                </div>
+            </div>`;
+    }).join('');
+}
+
+function renderFallbackAnalysis(subject, weaknesses, score) {
+    const scoreNum = parseInt(score);
+    const comment = scoreNum >= 75 ? 'よく頑張っています！特定の苦手を集中的に克服すれば満点も狙えます。'
+        : scoreNum >= 60 ? '半分以上できています。もう一歩！弱点を絞って対策しましょう。'
+        : '基本事項から丁寧に見直す必要があります。焦らず一つひとつ確認しましょう。';
+
+    const tags = weaknesses.length > 0 ? weaknesses.slice(0, 3) : ['用語の暗記不足', '記述の表現力'];
+    const tagsHTML = tags.map(t => `<span class="weak-tag">${t}</span>`).join('');
+
+    document.getElementById('analysis-text').innerHTML = `
+        <p style="margin-bottom:8px">${comment}</p>
+        <div class="weak-tags">${tagsHTML}</div>
+        <div style="margin-top:10px;font-size:14px;line-height:1.8">
+            ① 間違えた語句をノートに赤で書き直し、「意味+なぜ重要か」をセットで覚えましょう。<br>
+            ② 記述問題は「キーワード→理由→結論」の3段構成で書く練習が効果的です。<br>
+            ③ 今夜と明朝の2回、下の特訓問題を解き直してください。記憶の定着率が大幅に上がります。
+        </div>`;
+
+    document.getElementById('extra-questions-area').innerHTML = `
+        ${[
+            {t:'【特訓1】語句の暗記確認（10点）', q:'廃藩置県が実施された年と、政府が旧藩主を東京に集めた理由を答えなさい。', a:'<b>1871年。</b> 旧藩主が地方に残ると独自の支配が続くため、東京に移住させ、中央から派遣した県令に統治させた。'},
+            {t:'【特訓2】因果関係（10点）', q:'地租改正が実施された直接の目的を答えなさい。', a:'<b>農業収穫量に左右されていた不安定な米による税収を、地価の3%の現金納に変えることで、政府の財政を安定させるため。</b>'},
+            {t:'【特訓3】記述練習（10点）', q:'自由民権運動に対して、明治政府が「飴」と「鞭」の両方で対応した内容をそれぞれ答えなさい。', a:'<b>鞭：集会条例で言論・集会を制限。飴：国会開設の詔（1881年）で10年後の議会設立を約束した。</b>'},
+            {t:'【特訓4】注釈・コラム（10点）', q:'岩倉使節団が不平等条約の改正に失敗した理由を「文明国」という言葉を使って答えなさい。', a:'<b>欧米側が日本をまだ「文明国」と認めておらず、近代的な法制度が整っていない日本との改正を拒否したため。</b>'},
+            {t:'【特訓5】比較・思考力（10点）', q:'大日本帝国憲法と日本国憲法の最大の違いを「主権」という言葉を使って説明しなさい。', a:'<b>大日本帝国憲法は天皇主権、日本国憲法は国民主権。</b> この転換は1945年の敗戦と1946年の憲法制定によってもたらされた。'}
+        ].map((rq, i) => {
+            const aid = `extra-fb-${i}`;
+            return `
+                <div class="question-block">
+                    <p class="question-title">${rq.t}</p>
+                    <div class="sub-question">${rq.q}</div>
+                    <button class="toggle-answer-btn" onclick="toggleAnswer('${aid}')">解答・解説を表示</button>
+                    <div class="answer-box" id="${aid}">
+                        <strong>【解答・解説】</strong><br>${rq.a}
+                    </div>
+                </div>`;
+        }).join('')}`;
+}
+
+// ═══════════════════════════════════
+//  Init
+// ═══════════════════════════════════
+updateSubjectPlaceholders();
+</script>
+</body>
+</html>
